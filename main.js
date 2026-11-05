@@ -342,7 +342,6 @@ txindex=1
 server=1
 daemon=1
 externalip=${config.host}
-masternodeaddr=${config.host}:27999
 rpcuser=kristarpc
 rpcpassword=${rpcPass}
 rpcallowip=127.0.0.1
