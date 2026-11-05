@@ -311,18 +311,18 @@ async function runInstallerSteps(conn, config, log, progress) {
     throw new Error(`Local binaries not found in ${binDir}. Please compile KristaTech-KRISTA first.`);
   }
 
-  await uploadFile(conn, daemonLocal, '/usr/local/bin/kristatechd', log, (p) => {
+  await uploadFile(conn, daemonLocal, '/tmp/kristatechd', log, (p) => {
     progress(50 + Math.floor(p * 0.15)); // Upload is 50-65%
   });
-  log('kristatechd uploaded successfully!', 'success');
+  log('kristatechd uploaded to /tmp/kristatechd successfully!', 'success');
 
-  await uploadFile(conn, cliLocal, '/usr/local/bin/kristatech-cli', log, (p) => {
+  await uploadFile(conn, cliLocal, '/tmp/kristatech-cli', log, (p) => {
     progress(65 + Math.floor(p * 0.10)); // Upload is 65-75%
   });
-  log('kristatech-cli uploaded successfully!', 'success');
+  log('kristatech-cli uploaded to /tmp/kristatech-cli successfully!', 'success');
 
-  // Set executable permissions
-  await sshExec(conn, 'chmod +x /usr/local/bin/kristatechd /usr/local/bin/kristatech-cli', log);
+  // Install binaries into /usr/local/bin with sudo so non-root SSH users succeed
+  await sshExec(conn, 'sudo install -m 0755 /tmp/kristatechd /tmp/kristatech-cli /usr/local/bin/ && rm -f /tmp/kristatechd /tmp/kristatech-cli', log);
   progress(78);
 
   // 6. Write Configuration Files
