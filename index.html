@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KRISTA Masternode Setup Wizard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-glow"></div>
+        <img src="assets/logo.png" alt="KRISTA" class="logo-img">
+      </div>
+      <div class="title-area">
+        <h1>Masternode Installation Wizard</h1>
+        <p>Set up a secure, remote active masternode on a fresh VPS in minutes</p>
+      </div>
+    </header>
+
+    <!-- Step Indicators -->
+    <nav class="steps-nav">
+      <div class="step-indicator active" id="indicator-1">
+        <span class="step-number">01</span>
+        <span class="step-name">VPS Connect</span>
+      </div>
+      <div class="step-indicator" id="indicator-2">
+        <span class="step-number">02</span>
+        <span class="step-name">MN Config</span>
+      </div>
+      <div class="step-indicator" id="indicator-3">
+        <span class="step-number">03</span>
+        <span class="step-name">Installing</span>
+      </div>
+      <div class="step-indicator" id="indicator-4">
+        <span class="step-number">04</span>
+        <span class="step-name">Verification</span>
+      </div>
+    </nav>
+
+    <!-- Main Content Card -->
+    <main class="main-card">
+      
+      <!-- Step 1: VPS Credentials -->
+      <section class="step-content active" id="step-1">
+        <h2>Remote VPS Connection</h2>
+        <p class="description-text">Enter your remote server SSH details. Ensure the VPS has a clean installation of Ubuntu (24.04 or 26.04 LTS).</p>
+        
+        <div class="form-grid">
+          <div class="form-group col-8">
+            <label for="vps-host">IP Address / Hostname</label>
+            <input type="text" id="vps-host" placeholder="e.g. 95.217.188.96" required>
+          </div>
+          <div class="form-group col-4">
+            <label for="vps-port">Port</label>
+            <input type="number" id="vps-port" value="22" required>
+          </div>
+          <div class="form-group col-12">
+            <label for="vps-username">Username</label>
+            <input type="text" id="vps-username" value="root" required>
+          </div>
+          
+          <div class="form-group col-12">
+            <label>Authentication Type</label>
+            <div class="radio-toggle">
+              <input type="radio" id="auth-password" name="auth-type" value="password" checked>
+              <label for="auth-password">Password</label>
+              
+              <input type="radio" id="auth-key" name="auth-type" value="key">
+              <label for="auth-key">SSH Private Key</label>
+            </div>
+          </div>
+
+          <div class="form-group col-12" id="group-password">
+            <label for="vps-password">Password</label>
+            <input type="password" id="vps-password" placeholder="Enter VPS root password">
+          </div>
+
+          <div class="form-group col-12 hidden" id="group-key">
+            <label for="vps-keypath">Private Key Path</label>
+            <input type="text" id="vps-keypath" placeholder="e.g. /home/user/.ssh/id_rsa">
+            <small class="help-text">Input the absolute path to your SSH private key on this host.</small>
+          </div>
+        </div>
+
+        <div class="action-footer">
+          <div></div> <!-- Spacer -->
+          <button class="btn btn-primary" id="next-1">Next: Configure Masternode <span class="arrow">&rarr;</span></button>
+        </div>
+      </section>
+
+      <!-- Step 2: MN Config -->
+      <section class="step-content" id="step-2">
+        <h2>Masternode Parameters</h2>
+        <p class="description-text">Configure your keys and collateral outputs. You can automatically generate private keys using your local wallet daemon.</p>
+
+        <div class="form-grid">
+          <div class="form-group col-8">
+            <label for="mn-alias">Masternode Alias</label>
+            <input type="text" id="mn-alias" value="mn1" placeholder="e.g. mn1" required>
+          </div>
+          <div class="form-group col-4" style="display: flex; align-items: flex-end;">
+            <button class="btn btn-secondary btn-full" id="btn-generate-keys">Generate Keys</button>
+          </div>
+
+          <div class="form-group col-12">
+            <label for="mn-ecdsa-privkey">Masternode Private Key (ECDSA / WIF)</label>
+            <input type="text" id="mn-ecdsa-privkey" placeholder="Generate or enter ECDSA key" required>
+            <small class="help-text">The key used to authenticate the active masternode on the network.</small>
+          </div>
+
+          <div class="form-group col-12">
+            <label for="mn-bls-privkey">Masternode BLS Private Key (Hex)</label>
+            <input type="text" id="mn-bls-privkey" placeholder="Generate or enter 32-byte BLS hex key" required>
+            <small class="help-text">The key used to sign block templates, VRF proofs, and solutions (Native BLS enforced).</small>
+          </div>
+
+          <div class="form-group col-12">
+            <label>Collateral Funding Mode</label>
+            <div class="radio-toggle">
+              <input type="radio" id="collateral-manual" name="collateral-mode" value="manual" checked>
+              <label for="collateral-manual">Manual Input (Already Sent)</label>
+              
+              <input type="radio" id="collateral-auto" name="collateral-mode" value="auto">
+              <label for="collateral-auto">Auto-send via Local RPC</label>
+            </div>
+          </div>
+
+          <div class="form-group col-12 hidden" id="group-collateral-auto">
+            <div class="rpc-funding-container">
+              <div class="rpc-balance-row">
+                <span class="balance-label">Local Wallet Balance:</span>
+                <span class="balance-value" id="local-wallet-balance">Loading...</span>
+                <button class="btn btn-secondary btn-small" id="btn-refresh-balance" type="button">Refresh Balance</button>
+              </div>
+              <div class="rpc-action-row">
+                <button class="btn btn-primary btn-full" id="btn-send-collateral" type="button">Send 4200 KRISTA Collateral</button>
+              </div>
+              <div class="rpc-status-box hidden" id="rpc-status-box">
+                <div class="rpc-status-indicator"></div>
+                <div class="rpc-status-text" id="rpc-status-text">Initial state</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group col-9">
+            <label for="mn-txid">Collateral Transaction ID (TXID)</label>
+            <input type="text" id="mn-txid" placeholder="Transaction hash of your 4200 KRISTA deposit" required>
+          </div>
+          <div class="form-group col-3">
+            <label for="mn-index">Output Index</label>
+            <input type="number" id="mn-index" value="0" min="0" required>
+          </div>
+        </div>
+
+        <div class="action-footer">
+          <button class="btn btn-secondary" id="back-2"><span class="arrow">&larr;</span> Back</button>
+          <button class="btn btn-primary" id="start-install">Begin VPS Installation <span class="arrow">&rarr;</span></button>
+        </div>
+      </section>
+
+      <!-- Step 3: Installing & Live Terminal -->
+      <section class="step-content" id="step-3">
+        <h2>Installation in Progress</h2>
+        <p class="description-text">Do not close this application. We are communicating with the remote VPS to configure libraries, transfer binaries, write configurations, and start the node.</p>
+
+        <div class="progress-container">
+          <div class="progress-meta">
+            <span id="progress-status">Connecting to VPS...</span>
+            <span id="progress-percentage">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="terminal-container">
+          <div class="terminal-header">
+            <div class="terminal-dots">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+            </div>
+            <span class="terminal-title">remote-vps-console.log</span>
+            <button class="btn-terminal-clear" id="terminal-clear">Clear Logs</button>
+          </div>
+          <div class="terminal-body" id="terminal-output">
+            <div class="log-line system">Terminal initialized. Ready for installation stream.</div>
+          </div>
+        </div>
+
+        <div class="action-footer hidden" id="install-fail-actions">
+          <div></div> <!-- Spacer -->
+          <button class="btn btn-primary" id="btn-restart-wizard">Back to Configuration</button>
+        </div>
+      </section>
+
+      <!-- Step 4: Verification & Complete -->
+      <section class="step-content" id="step-4">
+        <div class="success-screen">
+          <div class="success-icon-wrapper">
+            <div class="success-icon-glow"></div>
+            <svg class="success-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <h2>Masternode Setup Successful!</h2>
+          <p class="description-text">The remote daemon has been successfully deployed, configured, and launched on your VPS.</p>
+        </div>
+
+        <div class="instruction-box">
+          <h3>Local Wallet Configuration (Cold Wallet)</h3>
+          <p>Add the following line to your local desktop wallet's <code>masternode.conf</code> file (go to Tools -> Open Masternode Configuration File):</p>
+          
+          <div class="config-copy-container">
+            <textarea id="local-conf-line" readonly></textarea>
+            <button class="btn btn-secondary" id="btn-copy-conf">Copy Line</button>
+          </div>
+          
+          <div class="alert-box tip">
+            <strong>Next Steps:</strong>
+            <ol>
+              <li>Save and close the <code>masternode.conf</code> file.</li>
+              <li>Restart your desktop wallet software (KRISTA-QT).</li>
+              <li>Once synchronized, go to the <strong>Masternodes</strong> tab, find your node, and click <strong>Start Alias</strong>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="action-footer">
+          <div></div> <!-- Spacer -->
+          <button class="btn btn-primary" id="btn-finish">Finish & Exit</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
