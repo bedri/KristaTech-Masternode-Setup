@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'">
   <title>KRISTA Masternode Setup Wizard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,7 +55,7 @@
         <div class="form-grid">
           <div class="form-group col-8">
             <label for="vps-host">IP Address / Hostname</label>
-            <input type="text" id="vps-host" placeholder="e.g. 95.217.188.96" required>
+            <input type="text" id="vps-host" placeholder="e.g. 203.0.113.10" required>
           </div>
           <div class="form-group col-4">
             <label for="vps-port">Port</label>

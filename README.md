@@ -19,4 +19,4 @@ npm install
 npm start
 ```
 
-> **Note:** Embedded Linux daemon binaries (`kristatechd`, `kristatech-cli`, `kristatech-tx`) included in this repository are preserved as-is; when run locally alongside an updated `KristaTech-KRISTA` build, the wizard uploads `/home/bedri/Coin-Projects/KristaTech-KRISTA/src/{kristatechd,kristatech-cli}`.
+> **Note:** Bundled Linux daemon binaries (`kristatechd`, `kristatech-cli`, `kristatech-tx` v2.3.1.0 / Proto `71009`) are located in the project root and uploaded automatically to the remote VPS. You can override the binary directory via `KRISTATECH_BIN_DIR` / `KRISTATECH_CLI_PATH`, or download official binaries from [KristaTech Releases](https://github.com/bedri/KristaTech-KRISTA/releases).

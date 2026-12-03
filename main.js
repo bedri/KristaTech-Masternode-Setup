@@ -1,13 +1,45 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const os = require('os');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const { Client } = require('ssh2');
 
-const CLI_PATH = '/home/bedri/Coin-Projects/KristaTech-KRISTA/src/kristatech-cli';
 const MASTERNODE_COLLATERAL = '4200';
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+function resolveLocalCli() {
+  const candidates = [
+    process.env.KRISTATECH_CLI_PATH,
+    path.join(__dirname, 'kristatech-cli'),
+    path.join(os.homedir(), 'bin', 'kristatech-cli'),
+    '/usr/local/bin/kristatech-cli',
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return 'kristatech-cli';
+}
+
+function resolveUploadBinDir() {
+  const candidates = [
+    process.env.KRISTATECH_BIN_DIR,
+    __dirname,
+    path.join(os.homedir(), 'bin'),
+    '/usr/local/bin',
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'kristatechd')) && fs.existsSync(path.join(dir, 'kristatech-cli'))) {
+      return dir;
+    }
+  }
+  throw new Error(
+    'Local binaries (kristatechd, kristatech-cli) not found. Place them alongside main.js, in ~/bin, set KRISTATECH_BIN_DIR, or download them from https://github.com/bedri/KristaTech-KRISTA/releases'
+  );
+}
 
 function encodeBase58(buffer) {
   let digits = [0];
@@ -88,7 +120,7 @@ app.on('window-all-closed', function () {
 // Helper to execute local CLI commands safely without a shell (prevents command injection)
 function runLocalCli(args) {
   return new Promise((resolve, reject) => {
-    execFile(CLI_PATH, args, { timeout: 15000 }, (error, stdout, stderr) => {
+    execFile(resolveLocalCli(), args, { timeout: 15000 }, (error, stdout, stderr) => {
       if (error) {
         reject(stderr ? stderr.trim() : error.message);
       } else {
@@ -214,6 +246,17 @@ ipcMain.handle('start-installation', (event, config) => {
       host: config.host,
       port: parseInt(config.port) || 22,
       username: config.username || 'root',
+      hostHash: 'sha256',
+      hostVerifier: (digest) => {
+        const normalized = String(digest || '').toLowerCase();
+        log(`[SSH] Remote host key SHA-256: ${normalized}`, 'info');
+        const expected = String(config.expectedHostFingerprint || '').trim().replace(/^sha256:/i, '').toLowerCase();
+        if (expected && normalized !== expected) {
+          log(`[SSH] Host key fingerprint mismatch! Expected ${expected}, got ${normalized}`, 'error');
+          return false;
+        }
+        return true;
+      },
     };
 
     if (config.authType === 'password') {
@@ -303,8 +346,8 @@ async function runInstallerSteps(conn, config, log, progress) {
   progress(30);
 
   // 3. Dependencies Installation
-  log('Installing required daemon dependencies (boost, ssl, event, build-essential)...', 'info');
-  const depsCmd = 'sudo apt-get install -y build-essential libtool autotools-dev autoconf pkg-config libssl-dev libevent-dev bsdmainutils libboost-system-dev libboost-filesystem-dev libboost-chrono-dev libboost-program-options-dev libboost-thread-dev libminiupnpc-dev libzmq3-dev libdb++-dev';
+  log('Installing required runtime dependencies (boost, ssl, event, zmq, ca-certificates)...', 'info');
+  const depsCmd = 'sudo apt-get install -y ca-certificates libssl-dev libevent-dev libboost-system-dev libboost-filesystem-dev libboost-chrono-dev libboost-program-options-dev libboost-thread-dev libminiupnpc-dev libzmq3-dev libdb++-dev';
   await sshExec(conn, depsCmd, log);
   progress(45);
 
@@ -315,13 +358,9 @@ async function runInstallerSteps(conn, config, log, progress) {
 
   // 5. Transfer local binaries via SFTP
   log('Uploading local daemon binaries to VPS via SFTP...', 'info');
-  const binDir = '/home/bedri/Coin-Projects/KristaTech-KRISTA/src';
+  const binDir = resolveUploadBinDir();
   const daemonLocal = path.join(binDir, 'kristatechd');
   const cliLocal = path.join(binDir, 'kristatech-cli');
-
-  if (!fs.existsSync(daemonLocal) || !fs.existsSync(cliLocal)) {
-    throw new Error(`Local binaries not found in ${binDir}. Please compile KristaTech-KRISTA first.`);
-  }
 
   await uploadFile(conn, daemonLocal, '/tmp/kristatechd', log, (p) => {
     progress(50 + Math.floor(p * 0.15)); // Upload is 50-65%
