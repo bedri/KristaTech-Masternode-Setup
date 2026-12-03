@@ -102,8 +102,18 @@ function runLocalCli(args) {
 ipcMain.handle('generate-keys', async () => {
   try {
     const ecdsaKey = await runLocalCli(['createmasternodekey']);
-    const blsKey = await runLocalCli(['createblsprivkey']);
-    return { success: true, ecdsaKey, blsKey };
+    let blsKey = '';
+    let blsPub = '';
+    let blsPoP = '';
+    try {
+      const blsJson = JSON.parse(await runLocalCli(['protx', 'bls_generate']));
+      blsKey = String(blsJson.secret || '');
+      blsPub = String(blsJson.public || '');
+      blsPoP = String(blsJson.pop || '');
+    } catch (_blsGenErr) {
+      blsKey = await runLocalCli(['createblsprivkey']);
+    }
+    return { success: true, ecdsaKey, blsKey, blsPub, blsPoP };
   } catch (err) {
     // Fallback if local CLI is not accessible or wallet is offline: use CSPRNG + Base58Check
     console.error("Local daemon keys generation failed, using CSPRNG Base58Check fallback", err);
@@ -112,6 +122,8 @@ ipcMain.handle('generate-keys', async () => {
       success: true,
       ecdsaKey,
       blsKey,
+      blsPub: '',
+      blsPoP: '',
       isFallback: true
     };
   }
@@ -246,9 +258,9 @@ ipcMain.handle('start-installation', (event, config) => {
 });
 
 // Executes commands sequentially on the remote VPS
-function sshExec(conn, cmd, log) {
+function sshExec(conn, cmd, log, displayCmd = null) {
   return new Promise((resolve, reject) => {
-    log(`Running: ${cmd}`, 'cmd');
+    log(`Running: ${displayCmd || cmd}`, 'cmd');
     conn.exec(cmd, (err, stream) => {
       if (err) return reject(err);
       let outBuffer = '';
@@ -334,13 +346,14 @@ async function runInstallerSteps(conn, config, log, progress) {
     throw new Error('Invalid Masternode alias, ECDSA WIF key, or BLS key format.');
   }
 
-  // Cryptographically strong RPC Password
+  // Cryptographically strong RPC Password (never write masternodeprivkey= or masternodeaddr= into kristatech.conf)
   const rpcPass = crypto.randomBytes(24).toString('hex');
   const confContent = `masternode=1
 listen=1
 txindex=1
 server=1
 daemon=1
+v2transport=1
 externalip=${config.host}
 rpcuser=kristarpc
 rpcpassword=${rpcPass}
@@ -349,18 +362,27 @@ maxconnections=125
 `;
 
   const escapedConf = confContent.replace(/'/g, "'\\''");
-  await sshExec(conn, `echo '${escapedConf}' > ~/.kristatech/kristatech.conf`, log);
-  log('kristatech.conf written successfully on remote host.', 'success');
+  await sshExec(conn, `printf '%s' '${escapedConf}' > ~/.kristatech/kristatech.conf && chmod 600 ~/.kristatech/kristatech.conf`, log, 'write ~/.kristatech/kristatech.conf (chmod 600)');
+  log('kristatech.conf written successfully on remote host (0600, v2transport=1).', 'success');
 
-  // activemasternode.conf
-  const mnConfigContent = `# Activemasternode config file\n# Format: alias activemasternodeprivkey [bls_privkey_hex]\n${config.alias} ${config.ecdsaKey} ${config.blsKey}\n`;
-  const escapedMnConfig = mnConfigContent.replace(/'/g, "'\\''");
-  await sshExec(conn, `echo '${escapedMnConfig}' > ~/.kristatech/activemasternode.conf`, log);
-  log('activemasternode.conf written successfully on remote host.', 'success');
+  // activemasternode.conf (Single-IP Multi-MN: preserve existing entries for other aliases)
+  const mnEntry = `${config.alias} ${config.ecdsaKey} ${config.blsKey}`;
+  const escapedEntry = mnEntry.replace(/'/g, "'\\''");
+  const updateMnCmd = [
+    'mkdir -p ~/.kristatech',
+    'if [ -f ~/.kristatech/activemasternode.conf ]; then',
+    `grep -vE '^(# Activemasternode config file|# Format: |${config.alias}[[:space:]])' ~/.kristatech/activemasternode.conf > ~/.kristatech/activemasternode.conf.tmp || true;`,
+    'else : > ~/.kristatech/activemasternode.conf.tmp; fi',
+    `{ printf '# Activemasternode config file\\n# Format: alias activemasternodeprivkey [bls_privkey_hex]\\n'; cat ~/.kristatech/activemasternode.conf.tmp; printf '%s\\n' '${escapedEntry}'; } > ~/.kristatech/activemasternode.conf`,
+    'rm -f ~/.kristatech/activemasternode.conf.tmp',
+    'chmod 600 ~/.kristatech/activemasternode.conf'
+  ].join(' && ');
+  await sshExec(conn, updateMnCmd, log, `update ~/.kristatech/activemasternode.conf for alias "${config.alias}" (chmod 600)`);
+  log(`activemasternode.conf updated for alias "${config.alias}" on remote host (0600).`, 'success');
   progress(85);
 
   // 7. Start the daemon remote
-  log('Launching kristatechd on the VPS...', 'info');
+  log('Launching kristatechd -daemon -blockmaxsize=500000 on the VPS...', 'info');
   // Check if it's already running and stop
   try {
     await sshExec(conn, 'kristatech-cli stop', log);
@@ -369,8 +391,8 @@ maxconnections=125
     // Ignore error if not running
   }
 
-  await sshExec(conn, 'kristatechd -daemon', log);
-  log('Daemon started successfully on VPS.', 'success');
+  await sshExec(conn, 'kristatechd -daemon -blockmaxsize=500000', log);
+  log('Daemon started successfully on VPS (-blockmaxsize=500000).', 'success');
   progress(90);
 
   // 8. Wait & Check sync progress
@@ -381,19 +403,8 @@ maxconnections=125
   const chainInfo = await sshExec(conn, 'kristatech-cli getblockchaininfo', log);
   log(`Sync status verified: ${chainInfo.substring(0, 150)}...`, 'success');
 
-  // 9. Fund remote Masternode wallet with 1.0 KRISTA for SEC-12 on-chain pings (SendOnChainPing)
-  try {
-    log('Generating remote Masternode ping funding address...', 'info');
-    const remotePingAddr = (await sshExec(conn, 'kristatech-cli getnewaddress "mn_ping_fund"', log)).trim();
-    if (/^[A-Za-z0-9]{25,90}$/.test(remotePingAddr)) {
-      const pingTxid = await runLocalCli(['sendtoaddress', remotePingAddr, '1.0']);
-      if (pingTxid) {
-        log(`Sent 1.0 KRISTA on-chain ping funding to remote Masternode (${remotePingAddr}), txid: ${pingTxid}`, 'success');
-      }
-    }
-  } catch (pingFundErr) {
-    log(`Note: Automatic 1.0 KRISTA ping funding skipped (${pingFundErr}). Controller startmasternode will broadcast initial on-chain ping.`, 'info');
-  }
+  // 9. KTDIP3 role & ping retirement notice (0-balance hot VPS operator)
+  log('KTDIP3 (Core v2.3.1.0 / Proto 71009): Legacy P2P/on-chain pings are retired; hot VPS operator runs 0-balance BLS-only via activemasternode.conf.', 'info');
 
   progress(100);
 

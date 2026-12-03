@@ -1,7 +1,7 @@
 {
   "name": "kristatech-masternode-setup",
-  "version": "1.0.0",
-  "description": "KristaTech Masternode Setup Tool",
+  "version": "2.3.1",
+  "description": "KristaTech (KRISTA v2.3.1.0) KTDIP3 Single-IP Multi-Masternode Setup Wizard",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

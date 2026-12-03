@@ -116,10 +116,10 @@ btnSendCollateral.addEventListener('click', async () => {
     return;
   }
 
-  // Check balance (4200 KRISTA collateral + 1 KRISTA for on-chain ping funding & fees)
+  // Check balance (4200 KRISTA collateral + tx fee reserve; hot KTDIP3 VPS requires 0 balance)
   const balance = parseFloat(localWalletBalance.dataset.balance || 0);
-  if (balance < 4201) {
-    alert(`Insufficient balance. Local wallet has ${balance} KRISTA, but at least 4201 KRISTA (4200 collateral + 1 ping/fee reserve) is required.`);
+  if (balance < 4200.1) {
+    alert(`Insufficient balance. Local wallet has ${balance} KRISTA, but at least 4200.1 KRISTA (4200 collateral + fee reserve) is required.`);
     return;
   }
 
@@ -139,6 +139,7 @@ btnSendCollateral.addEventListener('click', async () => {
     if (res.success) {
       mnTxid.value = res.txid;
       mnIndex.value = res.vout;
+      setupConfig.collateralAddress = res.address;
       
       rpcStatusText.innerText = `Collateral sent! Address: ${res.address}\nTXID: ${res.txid}\nWaiting for 15 confirmations (Current: 0/15)...`;
       
@@ -260,8 +261,12 @@ btnGenerateKeys.addEventListener('click', async () => {
     if (res.success) {
       mnEcdsa.value = res.ecdsaKey;
       mnBls.value = res.blsKey;
+      setupConfig.blsPub = res.blsPub || '';
+      setupConfig.blsPoP = res.blsPoP || '';
       if (res.isFallback) {
-        addLogLine('System generated local fallback random keys (wallet daemon offline).', 'stderr');
+        addLogLine('System generated local fallback random keys (wallet daemon offline; run protx bls_pop before registering).', 'stderr');
+      } else if (setupConfig.blsPub && setupConfig.blsPoP) {
+        addLogLine('Successfully generated ECDSA and KTDIP3 BLS operator keypair + PoP from local daemon.', 'success');
       } else {
         addLogLine('Successfully generated ECDSA and BLS private keys from local daemon.', 'success');
       }
@@ -327,10 +332,22 @@ btnStartInstall.addEventListener('click', async () => {
   try {
     const result = await window.electronAPI.startInstallation(setupConfig);
     if (result.success) {
-      // Set the config line inside Step 4 textarea
-      // Format: [alias] [IP:27999] [masternodeprivkey] [collateral_output_txid] [collateral_output_index]
-      const confLine = `${setupConfig.alias} ${setupConfig.host}:27999 ${setupConfig.ecdsaKey} ${setupConfig.txid} ${setupConfig.index}`;
-      localConfLine.value = confLine;
+      // Build KTDIP3 Cold Controller proRegTx / mnmeta commands inside Step 4 textarea
+      const ownerAddr = setupConfig.collateralAddress || '<OWNER_ADDR>';
+      const opPub = setupConfig.blsPub || '<OP_BLS_PUB>';
+      const opPoP = setupConfig.blsPoP || '<OP_BLS_POP>';
+      const cmdLines = [
+        '# 1. Register deterministic KTDIP3 Masternode on-chain (Cold Controller Wallet):',
+        `kristatech-cli protx register ${setupConfig.txid} ${setupConfig.index} ${setupConfig.host}:27999 ${ownerAddr} ${opPub} <VOTING_ADDR> 0 <PAYOUT_ADDR> ${opPoP}`,
+        '# 2. Save local alias in wallet.dat (mnmeta):',
+        `kristatech-cli protx set_alias ${setupConfig.txid}:${setupConfig.index} ${setupConfig.alias}`,
+        '# 3. Verify active deterministic status:',
+        'kristatech-cli protx list detailed'
+      ];
+      if (!setupConfig.blsPub || !setupConfig.blsPoP) {
+        cmdLines.unshift('# Note: Generate <OP_BLS_PUB> and <OP_BLS_POP> via: kristatech-cli protx bls_pop <BLS_SECRET_HEX>');
+      }
+      localConfLine.value = cmdLines.join('\n');
       
       addLogLine('Installation process successfully complete!', 'success');
       setTimeout(() => {
@@ -357,13 +374,22 @@ btnClearTerminal.addEventListener('click', () => {
   terminalOutput.innerHTML = '';
 });
 
-// Copy conf line to clipboard
-btnCopyConf.addEventListener('click', () => {
-  localConfLine.select();
-  document.execCommand('copy');
+// Copy KTDIP3 commands to clipboard
+btnCopyConf.addEventListener('click', async () => {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(localConfLine.value);
+    } else {
+      localConfLine.select();
+      document.execCommand('copy');
+    }
+  } catch {
+    localConfLine.select();
+    document.execCommand('copy');
+  }
   btnCopyConf.innerText = 'Copied!';
   setTimeout(() => {
-    btnCopyConf.innerText = 'Copy Line';
+    btnCopyConf.innerText = 'Copy Commands';
   }, 2000);
 });
 

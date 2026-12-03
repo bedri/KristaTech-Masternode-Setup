@@ -19,7 +19,7 @@
       </div>
       <div class="title-area">
         <h1>Masternode Installation Wizard</h1>
-        <p>Set up a secure, remote active masternode on a fresh VPS in minutes</p>
+        <p>Set up a secure KTDIP3 Single-IP Multi-Masternode on a fresh VPS (KRISTA v2.3.1.0 / Proto 71009)</p>
       </div>
     </header>
 
@@ -214,20 +214,20 @@
         </div>
 
         <div class="instruction-box">
-          <h3>Local Wallet Configuration (Cold Wallet)</h3>
-          <p>Add the following line to your local desktop wallet's <code>masternode.conf</code> file (go to Tools -> Open Masternode Configuration File):</p>
+          <h3>Cold Controller Registration (KTDIP3 / mnmeta)</h3>
+          <p>Hot VPS credentials are configured in <code>~/.kristatech/activemasternode.conf</code> (<code>v2transport=1</code>, <code>-blockmaxsize=500000</code>, 0-balance operator). Register on-chain from your local Cold Controller Wallet (<code>wallet.dat</code> <code>mnmeta</code>, replacing retired <code>masternode.conf</code>):</p>
           
           <div class="config-copy-container">
-            <textarea id="local-conf-line" readonly></textarea>
-            <button class="btn btn-secondary" id="btn-copy-conf">Copy Line</button>
+            <textarea id="local-conf-line" readonly rows="6"></textarea>
+            <button class="btn btn-secondary" id="btn-copy-conf">Copy Commands</button>
           </div>
           
           <div class="alert-box tip">
-            <strong>Next Steps:</strong>
+            <strong>Next Steps (KTIP-0016 &amp; KTDIP3):</strong>
             <ol>
-              <li>Save and close the <code>masternode.conf</code> file.</li>
-              <li>Restart your desktop wallet software (KRISTA-QT).</li>
-              <li>Once synchronized, go to the <strong>Masternodes</strong> tab, find your node, and click <strong>Start Alias</strong>.</li>
+              <li>Ensure your <code>4,200 KRISTA</code> collateral UTXO has at least <strong>15 confirmations</strong> and unlock your local controller wallet (<code>KRISTA-QT</code> or <code>kristatech-cli</code>).</li>
+              <li>Run the <code>protx register</code> and <code>protx set_alias</code> commands above (or use the <strong>Masternodes</strong> tab wizard in <code>KRISTA-QT</code>).</li>
+              <li>Wait 1 block for confirmation, then verify with <code>protx list detailed</code> (or <code>getactivemasternodestatus</code> on the VPS). Under KTIP-0016, Masternodes participate exclusively in LLMQ signing (up to 35%, M/25 ramp), Passive MN (10%), and PoBLS Coordinator (3% PoS) duties.</li>
             </ol>
           </div>
         </div>
