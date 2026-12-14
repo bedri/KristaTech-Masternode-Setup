@@ -443,7 +443,7 @@ maxconnections=125
   log(`Sync status verified: ${chainInfo.substring(0, 150)}...`, 'success');
 
   // 9. KTDIP3 role & ping retirement notice (0-balance hot VPS operator)
-  log('KTDIP3 (Core v2.3.1.0 / Proto 71009): Legacy P2P/on-chain pings are retired; hot VPS operator runs 0-balance BLS-only via activemasternode.conf.', 'info');
+  log('KTDIP3 (Core v2.6.0.0 / Proto 71012): Legacy P2P/on-chain pings are retired; hot VPS operator runs 0-balance BLS-only via activemasternode.conf.', 'info');
 
   progress(100);
 

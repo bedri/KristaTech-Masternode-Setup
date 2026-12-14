@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the latest release on the `main` branch (`v2.3.1.0` compatible) receives security updates.
+Only the latest release on the `main` branch (`v2.6.0.0` compatible) receives security updates.
 
 ## Reporting a Vulnerability
 

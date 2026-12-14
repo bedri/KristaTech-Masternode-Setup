@@ -1,8 +1,8 @@
 # KristaTech Masternode Setup Wizard
 
-Electron desktop wizard for deploying and configuring **KTDIP3 Single-IP Multi-Masternodes** on Ubuntu VPS hosts for **KristaTech (`KRISTA` v2.3.1.0, `PROTOCOL_VERSION = 71009`)**.
+Electron desktop wizard for deploying and configuring **KTDIP3 Single-IP Multi-Masternodes** on Ubuntu VPS hosts for **KristaTech (`KRISTA` v2.6.0.0, `PROTOCOL_VERSION = 71012`)**.
 
-## Architecture & Alignment (v2.3.1.0 / KTDIP3 / KTIP-0016)
+## Architecture & Alignment (v2.6.0.0 / KTDIP3 / KTIP-0016)
 
 - **Cold/Hot Isolation:**
   - Hot VPS stores active operator keys exclusively in `~/.kristatech/activemasternode.conf` (`0600`), never inside `kristatech.conf`.
@@ -19,4 +19,4 @@ npm install
 npm start
 ```
 
-> **Note:** Bundled Linux daemon binaries (`kristatechd`, `kristatech-cli`, `kristatech-tx` v2.3.1.0 / Proto `71009`) are located in the project root and uploaded automatically to the remote VPS. You can override the binary directory via `KRISTATECH_BIN_DIR` / `KRISTATECH_CLI_PATH`, or download official binaries from [KristaTech Releases](https://github.com/bedri/KristaTech-KRISTA/releases).
+> **Note:** Bundled Linux daemon binaries (`kristatechd`, `kristatech-cli`, `kristatech-tx` v2.6.0.0 / Proto `71012`) are located in the project root and uploaded automatically to the remote VPS. You can override the binary directory via `KRISTATECH_BIN_DIR` / `KRISTATECH_CLI_PATH`, or download official binaries from [KristaTech Releases](https://github.com/bedri/KristaTech-KRISTA/releases).
